@@ -1,0 +1,53 @@
+{% macro field_error(errors, name) -%}
+  {% if errors.get(name) %}<p class="field-error">{{ errors[name] }}</p>{% endif %}
+{%- endmacro %}
+
+{% macro input(name, label, values, errors, type="text", required=true, hint=None) -%}
+<div class="field{% if errors.get(name) %} has-error{% endif %}">
+  <label for="{{ name }}">{{ label }}{% if not required %} <span class="optional">(facultatif)</span>{% endif %}</label>
+  <input id="{{ name }}" name="{{ name }}" type="{{ type }}" value="{{ values.get(name, '') }}"
+         {% if required %}required{% endif %} {{ kwargs | xmlattr }}>
+  {% if hint %}<p class="hint">{{ hint }}</p>{% endif %}
+  {{ field_error(errors, name) }}
+</div>
+{%- endmacro %}
+
+{% macro select(name, label, options, values, errors, placeholder="Choisir…", required=true) -%}
+<div class="field{% if errors.get(name) %} has-error{% endif %}">
+  <label for="{{ name }}">{{ label }}{% if not required %} <span class="optional">(facultatif)</span>{% endif %}</label>
+  <select id="{{ name }}" name="{{ name }}" {% if required %}required{% endif %} {{ kwargs | xmlattr }}>
+    <option value="">{{ placeholder }}</option>
+    {% for opt in options %}
+      <option value="{{ opt }}" {% if values.get(name) == opt %}selected{% endif %}>{{ opt }}</option>
+    {% endfor %}
+  </select>
+  {{ field_error(errors, name) }}
+</div>
+{%- endmacro %}
+
+{% macro listing_card(l) -%}
+<a class="card{% if l.featured %} is-featured{% endif %}" href="/annonces/{{ l.id }}">
+  <div class="card-photo">
+    {% if l.featured and l.status == 'active' %}<span class="featured-pill">🚀 En vedette</span>{% endif %}
+    {% if l.cover %}
+      <img src="{{ l.cover.url }}" alt="{{ l.title }}" loading="lazy">
+    {% else %}
+      <div class="vehicle-placeholder" aria-hidden="true"><span class="placeholder-brand">{{ l.brand | upper }}</span><img src="/static/img/vehicle-outline.svg" alt=""><span class="placeholder-model">{{ l.model }}</span></div>
+      <span class="no-photo-label">Photo non fournie</span>
+    {% endif %}
+    {% if l.status == 'sold' %}<span class="badge badge-sold">Vendu</span>{% endif %}
+    {% if l.photos|length > 1 %}<span class="photo-count">📷 {{ l.photos|length }}</span>{% endif %}
+  </div>
+  <div class="card-body">
+    <p class="card-brand">{{ l.brand }} <span>{{ l.body_type if l.body_type else 'Occasion' }}</span></p>
+    <h3 class="card-title">{{ l.title }}</h3>
+    <div class="card-price">{{ l.price_mad | mad }}</div>
+    {% if l.price_drop_pct %}
+      <p class="price-drop"><span class="price-drop-pill">↓ {{ l.price_drop_pct }} %</span> <s>{{ l.previous_price_mad | mad }}</s></p>
+    {% endif %}
+    {% if l.pro_badge %}<p class="card-pro"><span class="pro-badge" title="{{ l.pro_badge }}">✓ Garage vérifié</span></p>{% endif %}
+    <p class="card-specs"><span>{{ l.year }}</span><span>{{ l.mileage_km | num }} km</span><span>{{ l.fuel }}</span><span>{{ l.gearbox }}</span></p>
+    <p class="card-meta"><span>{{ l.city }} · {{ l.created_at | timeago }}</span><span class="card-arrow">Voir</span></p>
+  </div>
+</a>
+{%- endmacro %}

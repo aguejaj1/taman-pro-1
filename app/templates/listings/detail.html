@@ -1,0 +1,176 @@
+{% extends "base.html" %}
+{% from "partials/macros.html" import listing_card %}
+
+{% block title %}{{ listing.title }} — {{ listing.price_mad | mad }}{% endblock %}
+
+{% block content %}
+<div class="container detail">
+  <a href="/annonces/#annonces" class="back-link">← Retour</a>
+
+  <div class="detail-layout">
+    <div class="detail-main">
+      <div class="gallery" data-gallery>
+        <div class="gallery-main">
+          {% if listing.cover %}
+            <img src="{{ listing.cover.url }}" alt="{{ listing.title }}" data-gallery-main>
+          {% else %}
+            <img src="/static/img/no-photo.svg" alt="" class="placeholder">
+          {% endif %}
+          {% if listing.status == 'sold' %}<span class="badge badge-sold badge-lg">Vendu</span>{% endif %}
+        </div>
+        {% if listing.photos|length > 1 %}
+        <div class="gallery-thumbs">
+          {% for p in listing.photos %}
+            <button type="button" class="thumb{% if loop.first %} active{% endif %}" data-src="{{ p.url }}" aria-label="Photo {{ loop.index }}">
+              <img src="{{ p.url }}" alt="" loading="lazy">
+            </button>
+          {% endfor %}
+        </div>
+        {% endif %}
+      </div>
+
+      <section class="panel">
+        <h2>Caractéristiques</h2>
+        <dl class="specs">
+          <div><dt>Marque</dt><dd>{{ listing.brand }}</dd></div>
+          <div><dt>Modèle</dt><dd>{{ listing.model }}</dd></div>
+          <div><dt>Année</dt><dd>{{ listing.year }}</dd></div>
+          <div><dt>Kilométrage</dt><dd>{{ listing.mileage_km | num }} km</dd></div>
+          <div><dt>Carburant</dt><dd>{{ listing.fuel }}</dd></div>
+          <div><dt>Boîte</dt><dd>{{ listing.gearbox }}</dd></div>
+          {% if listing.condition %}<div><dt>État</dt><dd>{{ listing.condition }}</dd></div>{% endif %}
+          {% if listing.body_type %}<div><dt>Carrosserie</dt><dd>{{ listing.body_type }}</dd></div>{% endif %}
+          {% if listing.color %}<div><dt>Couleur</dt><dd>{{ listing.color }}</dd></div>{% endif %}
+          {% if listing.fiscal_power %}<div><dt>Puissance fiscale</dt><dd>{{ listing.fiscal_power }} CV</dd></div>{% endif %}
+          {% if listing.horsepower %}<div><dt>Puissance</dt><dd>{{ listing.horsepower }} ch</dd></div>{% endif %}
+          <div><dt>Première main</dt><dd>{{ 'Oui' if listing.first_hand else 'Non' }}</dd></div>
+          <div><dt>Ville</dt><dd>{{ listing.city }}</dd></div>
+        </dl>
+      </section>
+
+      <section class="panel">
+        <h2>Description</h2>
+        <p class="description">{{ listing.description }}</p>
+      </section>
+    </div>
+
+    <aside class="detail-side">
+      <div class="panel sticky">
+        {% if listing.featured %}<span class="featured-pill">🚀 En vedette</span>{% endif %}
+        <h1 class="detail-title">{{ listing.title }}</h1>
+        <div class="detail-price">{{ listing.price_mad | mad }}</div>
+        {% if listing.price_drop_pct %}
+          <p class="price-drop">
+            <span class="price-drop-pill">↓ Prix en baisse de {{ listing.price_drop_pct }} %</span>
+            au lieu de <s>{{ listing.previous_price_mad | mad }}</s>
+            {% if listing.price_dropped_at %}· {{ listing.price_dropped_at | timeago }}{% endif %}
+          </p>
+        {% endif %}
+        <p class="muted">{{ listing.city }} · publiée {{ listing.created_at | timeago }} · {{ listing.views }} vue{{ 's' if listing.views != 1 }}</p>
+
+        {% if not is_owner and listing.status == 'active' %}
+          {% if user %}
+            <form method="post" action="/annonces/{{ listing.id }}/suivre" class="watch-form">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              {% if watching %}
+                <button class="btn btn-ghost btn-block watch-btn is-watching" aria-pressed="true">🔔 Prix suivi · ne plus suivre</button>
+              {% else %}
+                <button class="btn btn-ghost btn-block watch-btn" aria-pressed="false">🔔 Suivre le prix</button>
+              {% endif %}
+            </form>
+          {% else %}
+            <a href="/login?next=/annonces/{{ listing.id }}" class="btn btn-ghost btn-block watch-btn">🔔 Se connecter pour suivre le prix</a>
+          {% endif %}
+        {% endif %}
+
+        {% if is_owner and listing.market_check is defined and listing.status == 'active' %}
+          {% set mc = listing.market_check %}
+          {% set gap = listing.price_mad / mc.fair_price - 1 %}
+          {% set pct = (gap * 100) | abs | round | int %}
+          <div class="market-box">
+            <p><strong>📊 Prix du marché : ≈ {{ mc.fair_price | mad }}</strong></p>
+            <p class="muted small">Habituellement entre {{ mc.low | mad }} et {{ mc.high | mad }}
+              ({{ mc.comparables ~ ' annonces comparables' if mc.method == 'comparables' else 'estimation corrigée par le marché' }}, {{ mc.checked_at | timeago }}).</p>
+            {% if pct < 3 %}
+              <p>Votre prix est dans le marché.</p>
+            {% else %}
+              <p>Votre prix est <strong class="{{ 'price-up' if gap > 0 else 'price-down' }}">{{ pct }} % {{ 'au-dessus' if gap > 0 else 'en dessous' }}</strong> du marché.</p>
+              {% if pct >= 10 %}<a href="/annonces/{{ listing.id }}/modifier?prix={{ mc.fair_price }}" class="small">Ajuster à {{ mc.fair_price | mad }} →</a>{% endif %}
+            {% endif %}
+          </div>
+        {% endif %}
+        {% if is_owner and listing.status == 'active' %}
+          <div class="boost-box">
+            {% if listing.featured %}
+              <p>🚀 <strong>En vedette</strong> jusqu'au {{ listing.boosted_until.strftime('%d/%m/%Y') }}.</p>
+              <a href="/annonces/{{ listing.id }}/booster" class="small">Prolonger de 7 jours →</a>
+            {% elif boost_pending %}
+              <p>🚀 Boost demandé : l'annonce passe en tête de liste dès réception du paiement.</p>
+              <a href="/compte/offre" class="small">Voir ma demande →</a>
+            {% else %}
+              <p>Vendez plus vite : votre annonce en tête des résultats pendant 7 jours.</p>
+              <a href="/annonces/{{ listing.id }}/booster" class="btn btn-gold btn-block">🚀 Booster · 49 MAD</a>
+            {% endif %}
+          </div>
+        {% endif %}
+        {% if is_owner %}
+          <div class="owner-actions">
+            <a href="/annonces/{{ listing.id }}/modifier" class="btn btn-primary btn-block">Modifier l'annonce</a>
+            <form method="post" action="/annonces/{{ listing.id }}/statut">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              {% if listing.status == 'active' %}
+                <input type="hidden" name="status" value="sold">
+                <button class="btn btn-ghost btn-block">Marquer comme vendue</button>
+              {% else %}
+                <input type="hidden" name="status" value="active">
+                <button class="btn btn-ghost btn-block">Remettre en ligne</button>
+              {% endif %}
+            </form>
+            <form method="post" action="/annonces/{{ listing.id }}/supprimer" data-confirm="Supprimer définitivement cette annonce ?">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <button class="btn btn-danger-ghost btn-block">Supprimer</button>
+            </form>
+          </div>
+        {% else %}
+          <div class="seller">
+            <div class="avatar">{{ listing.owner.full_name[:1] | upper }}</div>
+            <div>
+              <strong>{{ listing.pro_badge or listing.owner.full_name }}</strong>
+              {% if listing.pro_badge %}<p class="seller-pro"><span class="pro-badge">✓ Garage vérifié</span></p>{% endif %}
+              <p class="muted small">Membre depuis {{ listing.owner.created_at.strftime('%m/%Y') }} · {{ listing.owner.city }}</p>
+            </div>
+          </div>
+          {% if listing.status == 'active' %}
+            {% if user %}
+              <button type="button" class="btn btn-primary btn-block" data-reveal-phone="{{ listing.owner.phone }}">📞 Afficher le numéro</button>
+              <a class="btn btn-whatsapp btn-block" target="_blank" rel="noopener"
+                 href="https://wa.me/{{ listing.owner.phone | wa }}?text={{ ('Bonjour, je suis intéressé(e) par votre annonce « ' ~ listing.title ~ ' » sur Taman Pro.') | urlencode }}">
+                WhatsApp
+              </a>
+            {% else %}
+              <a href="/login?next=/annonces/{{ listing.id }}" class="btn btn-primary btn-block">Se connecter pour contacter le vendeur</a>
+            {% endif %}
+          {% else %}
+            <p class="notice">Ce véhicule a été vendu.</p>
+          {% endif %}
+          <div class="safety">
+            <strong>Conseils de sécurité</strong>
+            <ul>
+              <li>Ne versez jamais d'acompte avant d'avoir vu le véhicule.</li>
+              <li>Vérifiez la carte grise et la visite technique.</li>
+              <li>Faites inspecter la voiture par un mécanicien de confiance.</li>
+            </ul>
+          </div>
+        {% endif %}
+      </div>
+    </aside>
+  </div>
+
+  {% if similar %}
+  <section class="similar">
+    <h2>Autres {{ listing.brand }} à vendre</h2>
+    <div class="grid">{% for l in similar %}{{ listing_card(l) }}{% endfor %}</div>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

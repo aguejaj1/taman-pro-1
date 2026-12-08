@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+taman.db
+uploads/
+.secret_key
+.env
+atlas-credentials.env
+orbital/
+email-credentials.env
+logs/
